@@ -37,6 +37,7 @@ Push2Prod is an open-source Platform-as-a-Service (PaaS) that replicates commerc
 - 🗄️ **Automated S3 Storage Purging:** Cascading deletion wipes all build artifacts from AWS S3 upon project or deployment deletion, keeping S3 storage at $0 within the AWS Free Tier.
 - 📡 **Event-Driven Microservices:** Asynchronous build coordination powered by Redis Streams consumer groups, decoupled from the web control plane.
 - 📊 **Real-Time Logs & Diagnostics:** Merged `stdout`/`stderr` logging with automated Linux Out-Of-Memory (OOM Killer Exit 137 / `SIGKILL`) detection.
+- 🧠 **Semantic Build Diagnosis (pgvector RAG):** Failed builds ke logs chunk + embed hokar PostgreSQL pgvector mein store hote hain. Diagnosis retrieval (vector cosine kNN + full-text search, RRF-fused hybrid) aur generation (LLM, offline heuristic fallback) alag stages mein hoti hai — evidence citations ke saath, dashboard mein 🤖 Diagnose button se ya auto-trigger par.
 
 ---
 
@@ -90,6 +91,7 @@ sequenceDiagram
 | **`services/build-controller`** | Worker | Node.js, Redis Streams, Docker | Consumes build queue, enforces cgroups, launches isolated runners |
 | **`services/build-runner`** | Ephemeral | Alpine, Node.js 20 LTS, Git | Clones repos, installs deps, executes builds, pushes to S3 |
 | **`services/routing-service`** | `4002` | Express, AWS S3 Client, Redis | Reverse proxy mapping wildcard subdomains to S3 objects with auto-MIME |
+| **`services/diagnosis-service`** | `3003` | Express, Prisma (raw SQL), pgvector | Hybrid retrieval (vector + full-text, RRF) over build-log chunks → LLM/heuristic diagnosis with evidence citations |
 | **`redis`** | `6379` | Redis 7 Alpine | Event bus, job queues (Streams), routing cache (TTL 60s) |
 
 ---
