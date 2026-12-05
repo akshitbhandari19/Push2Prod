@@ -198,6 +198,38 @@ services:
       - PUSH2PROD-internal
 
   # ============================================================================
+  # WORKER: Build Controller (Go — default)
+  # ============================================================================
+  build-controller-go:
+    build:
+      context: services/build-controller-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_build_controller_go
+    image: PUSH2PROD/build-controller-go
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://redis:6379
+      BUILD_RUNNER_IMAGE: PUSH2PROD/build-runner:latest
+      BUILD_MODE: docker
+      BUILD_RUNNER_DB_URL: ${DATABASE_URL}
+      BUILD_RUNNER_S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-push2prod-builds}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      BUILD_MEMORY_LIMIT: ${BUILD_MEMORY_LIMIT:-1800m}
+      BUILD_SWAP_LIMIT: ${BUILD_SWAP_LIMIT:-3500m}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - redis
+      - build-runner
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
   # WORKER: Build Controller (Spawns Docker-in-Docker build-runner)
   # ============================================================================
   build-controller:
@@ -206,6 +238,7 @@ services:
       dockerfile: services/build-controller/Dockerfile
     container_name: PUSH2PROD_build_controller
     image: PUSH2PROD/build-controller
+    profiles: ["ts-prototype"]
     env_file:
       - .env
     environment:

@@ -311,6 +311,42 @@ services:
       - PUSH2PROD-internal
 
   # ============================================================================
+  # WORKER: Build Controller (Go — default; Docker-sibling or K8s Job spawner)
+  # ============================================================================
+  build-controller-go:
+    build:
+      context: services/build-controller-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_build_controller_go
+    image: PUSH2PROD/build-controller-go
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_FORCE_PATH_STYLE: "true"
+      S3_BUCKET_NAME: PUSH2PROD-builds
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      BUILD_RUNNER_IMAGE: PUSH2PROD/build-runner:latest
+      BUILD_MODE: docker
+      K8S_NAMESPACE: PUSH2PROD
+      IMAGE_PULL_POLICY: Never
+      BUILD_RUNNER_DB_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
+      BUILD_RUNNER_S3_ENDPOINT: http://minio:9000
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
   # WORKER: Build Controller
   # Redis Stream consumer â€” build jobs pick karke build-runner spawn karta hai
   #
@@ -324,6 +360,8 @@ services:
       dockerfile: services/build-controller/Dockerfile
     container_name: PUSH2PROD_build_controller
     image: PUSH2PROD/build-controller
+    # TS version — default stack mein Go version chalta hai (build-controller-go).
+    profiles: ["ts-prototype"]
     env_file:
       - .env
     environment:
