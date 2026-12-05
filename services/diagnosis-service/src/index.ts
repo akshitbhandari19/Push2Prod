@@ -11,13 +11,15 @@
 //   POST /diagnosis/deployments/:id/ingest
 //   GET  /health
 //
-// Auto-trigger (failed build par Redis Stream se) Stage 3 mein consumer
-// add hoga — abhi manual diagnose endpoint se poora flow testable hai.
+// Auto-trigger: failed build par build-controller "diagnosis-jobs" stream
+// mein XADD karta hai; consumer.ts us stream ko consume karke diagnosis
+// auto-generate karta hai. Manual endpoint bhi available hai.
 // ============================================================
 
 import { config } from '@push2prod/config';
 import { logger } from '@push2prod/logger';
 import { db } from '@push2prod/db';
+import { startDiagnosisConsumer } from './consumer';
 
 import express from 'express';
 import cors from 'cors';
@@ -77,6 +79,11 @@ app.get('/health', async (req, res) => {
 });
 
 const startServer = () => {
+  // Auto-diagnosis consumer (background) — Redis down ho toh bhi HTTP API chalti rahegi,
+  // manual diagnosis endpoint consumer ke bina bhi available hai.
+  startDiagnosisConsumer({ embeddingProvider, generator })
+    .catch((err) => logger.error('Diagnosis consumer failed to start (HTTP API still up):', err));
+
   app.listen(config.diagnosisServicePort, () => {
     logger.info(`Diagnosis service started on port ${config.diagnosisServicePort}`);
   });

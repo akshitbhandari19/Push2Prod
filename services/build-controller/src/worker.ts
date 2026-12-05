@@ -5,6 +5,24 @@ import { performCloneAndBuild } from './build';
 
 const MAX_ATTEMPTS = 3;
 
+// Diagnosis stream ka naam diagnosis-service ke consumer se shared hai
+// (services/diagnosis-service/src/consumer.ts — DIAGNOSIS_STREAM)
+const DIAGNOSIS_STREAM = 'diagnosis-jobs';
+
+/**
+ * Build fail hone par diagnosis-service ko job bhejo (best-effort).
+ * Agar Redis fail ho jaye toh build flow block nahi hoga — user dashboard
+ * se manual diagnose bhi kar sakta hai.
+ */
+const enqueueDiagnosis = async (redisClient: RedisClientType, deploymentId: string) => {
+  try {
+    await redisClient.xAdd(DIAGNOSIS_STREAM, '*', { deploymentId });
+    logger.info(`Enqueued diagnosis job for failed deployment ${deploymentId}`);
+  } catch (error) {
+    logger.error(`Failed to enqueue diagnosis for ${deploymentId} (non-fatal):`, error);
+  }
+};
+
 export const processBuildJob = async (
   payload: any,
   workerId: string,
@@ -41,6 +59,7 @@ export const processBuildJob = async (
         where: { id: deploymentId },
         data: { status: 'ERROR', lastError: 'Max retry attempts exceeded.' }
       });
+      await enqueueDiagnosis(redisClient, deploymentId);
       await redisClient.xAck(streamName, groupName, messageId);
       return;
     }
@@ -78,6 +97,11 @@ export const processBuildJob = async (
         lockedUntil: null
       }
     });
+
+    // 6b. Build fail — diagnosis-service ko auto-diagnosis job bhejo (async, non-blocking)
+    if (!buildSuccess) {
+      await enqueueDiagnosis(redisClient, deploymentId);
+    }
 
     // 7. Sab kuch theek raha toh message XACK kar do (Queue se hata do)
     await redisClient.xAck(streamName, groupName, messageId);

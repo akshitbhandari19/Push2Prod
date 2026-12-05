@@ -4,6 +4,7 @@ import { useEffect, useState, use } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { fetchApi } from '@/lib/api';
+import DiagnosisPanel from '@/components/DiagnosisPanel';
 
 // ---- Types ----
 interface Deployment {
@@ -190,6 +191,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [deploying, setDeploying] = useState(false);
   const [deployBanner, setDeployBanner] = useState<{ id: string; status: string } | null>(null);
   const [viewLogsId, setViewLogsId] = useState<string | null>(null);
+  const [diagnoseId, setDiagnoseId] = useState<string | null>(null);
 
   const fetchProject = async () => {
     if (!session?.user?.id) return;
@@ -338,6 +340,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <h2 className="text-sm font-semibold text-text-ink uppercase tracking-wider">Deployments</h2>
         </div>
 
+        {/* Semantic diagnosis panel — sirf failed deployment ke liye khulta hai */}
+        {diagnoseId && session?.user?.id && (
+          <div className="border-b border-border-hairline bg-accent/5">
+            <DiagnosisPanel key={diagnoseId} deploymentId={diagnoseId} userId={session.user.id} />
+          </div>
+        )}
+
         {project.deployments.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-text-mute">No deployments yet.</div>
         ) : (
@@ -414,6 +423,14 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   >
                     View Logs
                   </button>
+                  {deployment.status === 'ERROR' && (
+                    <button
+                      onClick={() => setDiagnoseId(prev => prev === deployment.id ? null : deployment.id)}
+                      className="text-xs font-medium text-accent bg-accent/10 border border-accent/20 px-3 py-1.5 rounded-md hover:bg-accent/20 transition-colors"
+                    >
+                      {diagnoseId === deployment.id ? 'Hide Diagnosis' : '🤖 Diagnose'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
