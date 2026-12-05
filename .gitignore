@@ -54,6 +54,8 @@ ts_error.log
 
 # Scratch scripts & database dumps
 *.sql
+# Lekin Prisma migration SQL files version control mein rehti hain (schema history)
+!packages/db/prisma/migrations/**/*.sql
 *.ps1.bak
 *.bak
 fix.js

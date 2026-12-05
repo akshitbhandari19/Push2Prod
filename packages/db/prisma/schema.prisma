@@ -143,6 +143,55 @@ model Deployment {
   project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   buildLogs     BuildLog[]
   buildEvents   BuildEvent[]
+  // Diagnosis (semantic retrieval over build logs — pgvector)
+  buildLogChunks BuildLogChunk[]
+  diagnosis      DeploymentDiagnosis?
+}
+
+// ========================================================================
+// DIAGNOSIS MODELS (pgvector semantic search over build logs)
+//
+// Prisma 5 does not natively model `vector` / `tsvector`, so those columns
+// are declared as Unsupported(...) and are written/read via raw SQL
+// ($queryRaw / $executeRaw). The actual column types, the generated
+// tsvector column and the HNSW/GIN indexes live in the migration SQL:
+//   prisma/migrations/20261205120000_diagnosis_pgvector/migration.sql
+// ========================================================================
+
+// BuildLogChunk: Ek failed build ke logs ke chunks jinka embedding store hai.
+// Har chunk ke liye do retrieval paths hain (hybrid search):
+//   embedding — semantic similarity (pgvector cosine, `<=>` operator)
+//   tsv       — keyword/full-text match (tsvector generated from content)
+model BuildLogChunk {
+  id          String   @id @default(uuid())
+  content     String   @db.Text // Chunk ka text (cleaned log lines joined)
+  chunkIndex  Int // Deployment ke andar chunk ka order (0, 1, 2...)
+  startLine   Int // Original BuildLog lines mein starting line
+  endLine     Int // Original BuildLog lines mein ending line
+  embedding   Unsupported("vector(1536)")?
+  tsv         Unsupported("tsvector")?
+  createdAt   DateTime @default(now())
+
+  deploymentId String
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([deploymentId])
+}
+
+// DeploymentDiagnosis: Ek deployment ki generated diagnosis.
+// Ek deployment = ek diagnosis (re-run par upsert hota hai).
+model DeploymentDiagnosis {
+  id           String   @id @default(uuid())
+  rootCause    String   @db.Text
+  suggestedFix String   @db.Text
+  confidence   Float // 0..1 — generator kitna confident hai
+  provider     String // e.g. "openai:gpt-4o-mini" ya "fallback:heuristic"
+  evidence     Json // Retrieval se aaye chunks: [{chunkId, content, startLine, endLine, score}]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  deploymentId String     @unique
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
 }
 
 // ProjectEnvVar: Environment configurations storing keys and values securely

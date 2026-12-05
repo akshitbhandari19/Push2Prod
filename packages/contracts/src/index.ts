@@ -136,3 +136,55 @@ export interface DeploymentResponse {
   updatedAt: string;
   projectId: string;
 }
+
+// ========================================================================
+// DIAGNOSIS CONTRACTS (semantic build-failure diagnosis)
+// Ye schemas diagnosis-service aur uske clients (api-gateway, web, eval
+// script, build-controller) ke beech ka contract hain.
+// ========================================================================
+
+// 4. DiagnosisEvidenceSchema: generated diagnosis ke peeche ka saboot —
+// retrieval se aaya hua ek chunk. Generator ko cite karna padta hai ki
+// usne diagnosis kis log lines pe base ki (hallucination guard).
+export const DiagnosisEvidenceSchema = z.object({
+  chunkId: z.string(),
+  content: z.string(),
+  startLine: z.number().int(),
+  endLine: z.number().int(),
+  // Kaunse retrieval path se mila: vector, keyword, ya dono fused (hybrid)
+  source: z.enum(['vector', 'keyword', 'hybrid']),
+  // Reciprocal Rank Fusion score (0..1 ish) — paths ke raw scores incomparable hote hain
+  score: z.number(),
+});
+
+export type DiagnosisEvidence = z.infer<typeof DiagnosisEvidenceSchema>;
+
+// 5. DeploymentDiagnosisResponse: diagnosis-service ka final response shape
+export interface DeploymentDiagnosisResponse {
+  id: string;
+  deploymentId: string;
+  rootCause: string;
+  suggestedFix: string;
+  confidence: number; // 0..1
+  provider: string; // e.g. "openai:gpt-4o-mini" | "fallback:heuristic"
+  evidence: DiagnosisEvidence[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// 6. DiagnoseRequestSchema: POST /diagnosis/deployments/:id/diagnose ka body
+export const DiagnoseRequestSchema = z.object({
+  // Hybrid retrieval mein kitne chunks top-k rakhenge (generator context size)
+  topK: z.number().int().min(1).max(20).optional().default(8),
+});
+
+export type DiagnoseRequest = z.infer<typeof DiagnoseRequestSchema>;
+
+// 7. DiagnosisJobPayloadSchema: Redis Stream "diagnosis-jobs" ka payload.
+// Build failed hote hi build-controller ye XADD karta hai; diagnosis-service
+// is stream ko consume karke async diagnosis generate karta hai.
+export const DiagnosisJobPayloadSchema = z.object({
+  deploymentId: z.string().uuid({ message: 'Deployment ID must be a valid UUID' }),
+});
+
+export type DiagnosisJobPayload = z.infer<typeof DiagnosisJobPayloadSchema>;
