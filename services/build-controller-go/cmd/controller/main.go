@@ -15,10 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"push2prod/build-controller-go/internal/build"
 	"push2prod/build-controller-go/internal/config"
 	"push2prod/build-controller-go/internal/consumer"
 	"push2prod/build-controller-go/internal/executor"
+	"push2prod/build-controller-go/internal/orchestrator"
 	"push2prod/build-controller-go/internal/store"
 	"push2prod/build-controller-go/internal/worker"
 )
@@ -66,10 +66,10 @@ func main() {
 		exec = executor.NewDockerExecutor(cfg, repo, logger)
 	}
 
-	orchestrator := build.New(cfg, repo, exec, logger)
+	orchestratorInst := orchestrator.New(cfg, repo, exec, logger)
 	w := &worker.Worker{
 		Repo:      repo,
-		Runner:    orchestrator,
+		Runner:    orchestratorInst,
 		Acker:     consumer.RedisAcker{Client: redisClient},
 		Diagnoser: consumer.RedisDiagnoser{Client: redisClient},
 		Logger:    logger,
