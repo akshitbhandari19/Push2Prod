@@ -72,7 +72,15 @@ func Fuse[T Candidate](vectorResults, keywordResults []T, k int, limit int) []Fu
 		fused = append(fused, Fused[T]{Item: e.item, Score: e.score, Source: source})
 	}
 
-	sort.SliceStable(fused, func(i, j int) bool { return fused[i].Score > fused[j].Score })
+	// Deterministic ordering: score desc, then candidate ID asc as tie-break.
+	// (Go map iteration order is randomized — without a tie-break, equal RRF
+	// scores would flip order between runs, making retrieval flaky.)
+	sort.SliceStable(fused, func(i, j int) bool {
+		if fused[i].Score != fused[j].Score {
+			return fused[i].Score > fused[j].Score
+		}
+		return fused[i].Item.ID() < fused[j].Item.ID()
+	})
 	if len(fused) > limit {
 		fused = fused[:limit]
 	}

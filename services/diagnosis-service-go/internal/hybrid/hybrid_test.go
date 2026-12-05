@@ -43,3 +43,19 @@ func TestFuseLimitAndEmpty(t *testing.T) {
 		t.Fatalf("expected limit 1, got %d", len(fused))
 	}
 }
+
+func TestFuseDeterministicTieBreak(t *testing.T) {
+	// Symmetric ranks produce identical RRF scores for "a" and "b":
+	// a = 1/(60+1) + 1/(60+2), b = 1/(60+2) + 1/(60+1). Map iteration order
+	// in Go is randomized, so without an explicit tie-break the winner would
+	// flip between runs. Repeated calls must always return the same order.
+	vector := []item{{"a"}, {"b"}}
+	keyword := []item{{"b"}, {"a"}}
+	first := Fuse(vector, keyword, 60, 2)[0].Item.id
+	for i := 0; i < 100; i++ {
+		got := Fuse(vector, keyword, 60, 2)
+		if got[0].Item.id != first {
+			t.Fatalf("run %d: tie-break flipped to %s (first was %s)", i, got[0].Item.id, first)
+		}
+	}
+}
