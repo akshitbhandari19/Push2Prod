@@ -107,6 +107,7 @@ services:
       dockerfile: services/routing-service/Dockerfile
     container_name: PUSH2PROD_routing_service
     image: PUSH2PROD/routing-service
+    profiles: ["ts-prototype"]
     ports:
       - "4002:4002"
     env_file:
@@ -114,6 +115,29 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       NODE_OPTIONS: "--max-old-space-size=100"
+    depends_on:
+      - redis
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Routing Service (Go — default, port 4002)
+  # ============================================================================
+  routing-service-go:
+    build:
+      context: services/routing-service-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_routing_service_go
+    image: PUSH2PROD/routing-service-go
+    ports:
+      - "4002:4002"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://redis:6379
+      ROUTING_SERVICE_PORT: "4002"
     depends_on:
       - redis
     restart: unless-stopped

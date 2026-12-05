@@ -191,6 +191,8 @@ services:
       dockerfile: services/routing-service/Dockerfile
     container_name: PUSH2PROD_routing_service
     image: PUSH2PROD/routing-service
+    # TS version — default stack mein Go version chalta hai (routing-service-go).
+    profiles: ["ts-prototype"]
     ports:
       - "4002:4002"
     env_file:
@@ -199,6 +201,39 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
       REDIS_URL: redis://redis:6379
       # MinIO ka internal address (container network mein 'minio' hostname resolve hoga)
+      S3_ENDPOINT: http://minio:9000
+      S3_FORCE_PATH_STYLE: "true"
+      S3_BUCKET_NAME: PUSH2PROD-builds
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Routing Service (Go — default, port 4002)
+  # ============================================================================
+  routing-service-go:
+    build:
+      context: services/routing-service-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_routing_service_go
+    image: PUSH2PROD/routing-service-go
+    ports:
+      - "4002:4002"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
+      REDIS_URL: redis://redis:6379
+      ROUTING_SERVICE_PORT: "4002"
       S3_ENDPOINT: http://minio:9000
       S3_FORCE_PATH_STYLE: "true"
       S3_BUCKET_NAME: PUSH2PROD-builds
