@@ -66,7 +66,7 @@ services:
       - .env
     environment:
       PROJECT_SERVICE_URL: http://project-service:3002
-      DIAGNOSIS_SERVICE_URL: http://diagnosis-service:3003
+      DIAGNOSIS_SERVICE_URL: http://diagnosis-service-go:3003
       REDIS_URL: redis://redis:6379
       NODE_OPTIONS: "--max-old-space-size=120"
     depends_on:
@@ -131,6 +131,7 @@ services:
       dockerfile: services/diagnosis-service/Dockerfile
     container_name: PUSH2PROD_diagnosis_service
     image: PUSH2PROD/diagnosis-service
+    profiles: ["ts-prototype"]
     env_file:
       - .env
     environment:
@@ -141,6 +142,31 @@ services:
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
       NODE_OPTIONS: "--max-old-space-size=120"
+    depends_on:
+      - redis
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Diagnosis Service (Go — default production implementation)
+  # TS prototype profile ke peeche hai: --profile ts-prototype
+  # ============================================================================
+  diagnosis-service-go:
+    build:
+      context: services/diagnosis-service-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_diagnosis_service_go
+    image: PUSH2PROD/diagnosis-service-go
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://redis:6379
+      DIAGNOSIS_SERVICE_PORT: "3003"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
     depends_on:
       - redis
     restart: unless-stopped

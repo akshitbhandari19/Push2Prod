@@ -9,7 +9,9 @@
 //	POST /diagnosis/deployments/{id}/ingest     ingest chunks only (debug/eval)
 //	GET  /health                                DB + pgvector + providers
 //
-// The Redis auto-diagnosis consumer is wired in Stage G3 (internal/consumer).
+// The Redis auto-diagnosis consumer (internal/consumer) runs alongside
+// the HTTP server in a goroutine — Redis down ho toh bhi manual
+// POST /diagnose endpoint kaam karta hai.
 package main
 
 import (
@@ -24,6 +26,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"push2prod/diagnosis-service-go/internal/consumer"
 	"push2prod/diagnosis-service-go/internal/diagnosis"
 	"push2prod/diagnosis-service-go/internal/embeddings"
 	"push2prod/diagnosis-service-go/internal/generate"
@@ -61,6 +64,22 @@ func main() {
 
 	svc := &diagnosis.Service{Pool: pool, Embeddings: embeddingProvider, Generator: generator}
 	s := &server{svc: svc, embedName: embeddingProvider.Name(), genName: generator.Name()}
+
+	// Redis auto-diagnosis consumer (background goroutine). Redis down ho toh
+	// bhi HTTP API chalti rahegi — manual diagnose endpoint independent hai.
+	redisURL := envOr("REDIS_URL", "redis://localhost:6380")
+	if redisClient, err := consumer.NewClient(redisURL); err != nil {
+		logger.Warn("redis client unavailable, auto-diagnosis disabled", "error", err)
+	} else {
+		defer redisClient.Close()
+		jobConsumer := consumer.New(redisClient, svc, logger)
+		s.redisPing = jobConsumer.Ping
+		go func() {
+			if err := jobConsumer.Run(ctx); err != nil && ctx.Err() == nil {
+				logger.Error("diagnosis consumer stopped", "error", err)
+			}
+		}()
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)

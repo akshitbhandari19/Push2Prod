@@ -91,7 +91,7 @@ sequenceDiagram
 | **`services/build-controller`** | Worker | Node.js, Redis Streams, Docker | Consumes build queue, enforces cgroups, launches isolated runners |
 | **`services/build-runner`** | Ephemeral | Alpine, Node.js 20 LTS, Git | Clones repos, installs deps, executes builds, pushes to S3 |
 | **`services/routing-service`** | `4002` | Express, AWS S3 Client, Redis | Reverse proxy mapping wildcard subdomains to S3 objects with auto-MIME |
-| **`services/diagnosis-service`** | `3003` | Express, Prisma (raw SQL), pgvector | Hybrid retrieval (vector + full-text, RRF) over build-log chunks → LLM/heuristic diagnosis with evidence citations |
+| **`services/diagnosis-service`** | `3003` | Go (pgx, go-redis) · TS prototype bhi repo mein hai | Hybrid retrieval (vector + full-text, RRF) over build-log chunks → LLM/heuristic diagnosis with evidence citations |
 | **`redis`** | `6379` | Redis 7 Alpine | Event bus, job queues (Streams), routing cache (TTL 60s) |
 
 ---

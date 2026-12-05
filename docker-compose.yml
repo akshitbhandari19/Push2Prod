@@ -142,7 +142,7 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
       REDIS_URL: redis://redis:6379
       PROJECT_SERVICE_URL: http://project-service:3002
-      DIAGNOSIS_SERVICE_URL: http://diagnosis-service:3003
+      DIAGNOSIS_SERVICE_URL: http://diagnosis-service-go:3003
       WEB_APP_URL: http://localhost:3000
       API_GATEWAY_PORT: "4000"
     depends_on:
@@ -225,6 +225,9 @@ services:
       dockerfile: services/diagnosis-service/Dockerfile
     container_name: PUSH2PROD_diagnosis_service
     image: PUSH2PROD/diagnosis-service
+    # TS prototype — default stack mein Go version chalta hai.
+    # TS se compare/test karna ho toh: docker compose --profile ts-prototype up -d diagnosis-service
+    profiles: ["ts-prototype"]
     env_file:
       - .env
     environment:
@@ -233,6 +236,33 @@ services:
       DIAGNOSIS_SERVICE_PORT: "3003"
       # Optional: set karne par real semantic embeddings (OpenAI) + LLM diagnosis.
       # Khali rakho toh offline mode: local hash embeddings + heuristic generator.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Diagnosis Service (Go — default production implementation)
+  # ============================================================================
+  diagnosis-service-go:
+    build:
+      context: services/diagnosis-service-go
+      dockerfile: Dockerfile
+    container_name: PUSH2PROD_diagnosis_service_go
+    image: PUSH2PROD/diagnosis-service-go
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
+      REDIS_URL: redis://redis:6379
+      DIAGNOSIS_SERVICE_PORT: "3003"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
       OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
