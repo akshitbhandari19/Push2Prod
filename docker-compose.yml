@@ -27,7 +27,9 @@ services:
   # INFRASTRUCTURE: PostgreSQL Database
   # ============================================================================
   postgres:
-    image: postgres:15-alpine
+    # pgvector image: postgres:15-alpine mein vector extension nahi hota.
+    # pgvector/pgvector:pg16 mein CREATE EXTENSION vector + HNSW index support milta hai.
+    image: pgvector/pgvector:pg16
     container_name: PUSH2PROD_postgres
     environment:
       POSTGRES_USER: postgres
@@ -140,6 +142,7 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
       REDIS_URL: redis://redis:6379
       PROJECT_SERVICE_URL: http://project-service:3002
+      DIAGNOSIS_SERVICE_URL: http://diagnosis-service:3003
       WEB_APP_URL: http://localhost:3000
       API_GATEWAY_PORT: "4000"
     depends_on:
@@ -207,6 +210,36 @@ services:
       redis:
         condition: service_healthy
       minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Diagnosis Service
+  # Semantic build-failure diagnosis — internal port 3003, sirf api-gateway se
+  # ============================================================================
+  diagnosis-service:
+    build:
+      context: .
+      dockerfile: services/diagnosis-service/Dockerfile
+    container_name: PUSH2PROD_diagnosis_service
+    image: PUSH2PROD/diagnosis-service
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/PUSH2PROD
+      REDIS_URL: redis://redis:6379
+      DIAGNOSIS_SERVICE_PORT: "3003"
+      # Optional: set karne par real semantic embeddings (OpenAI) + LLM diagnosis.
+      # Khali rakho toh offline mode: local hash embeddings + heuristic generator.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
     networks:

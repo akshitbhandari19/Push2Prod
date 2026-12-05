@@ -66,6 +66,7 @@ services:
       - .env
     environment:
       PROJECT_SERVICE_URL: http://project-service:3002
+      DIAGNOSIS_SERVICE_URL: http://diagnosis-service:3003
       REDIS_URL: redis://redis:6379
       NODE_OPTIONS: "--max-old-space-size=120"
     depends_on:
@@ -113,6 +114,33 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       NODE_OPTIONS: "--max-old-space-size=100"
+    depends_on:
+      - redis
+    restart: unless-stopped
+    networks:
+      - PUSH2PROD-internal
+
+  # ============================================================================
+  # APPLICATION: Diagnosis Service (Semantic build-failure diagnosis)
+  # NOTE: Prod DB (RDS PostgreSQL 15+) mein pehle `CREATE EXTENSION vector`
+  # aur migration 20261205120000_diagnosis_pgvector apply karna hoga.
+  # ============================================================================
+  diagnosis-service:
+    build:
+      context: .
+      dockerfile: services/diagnosis-service/Dockerfile
+    container_name: PUSH2PROD_diagnosis_service
+    image: PUSH2PROD/diagnosis-service
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://redis:6379
+      DIAGNOSIS_SERVICE_PORT: "3003"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      NODE_OPTIONS: "--max-old-space-size=120"
     depends_on:
       - redis
     restart: unless-stopped

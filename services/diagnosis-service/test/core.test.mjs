@@ -10,6 +10,7 @@ const { chunkBuildLogs, buildDiagnosisQuery, cleanLogLine } = require('../dist/l
 const { HashEmbeddingProvider, cosineSimilarity, EMBEDDING_DIMENSIONS } =
   require('../dist/lib/embeddings.js');
 const { fuseHybridResults } = require('../dist/lib/hybrid.js');
+const { HeuristicDiagnosisGenerator } = require('../dist/lib/generate.js');
 
 test('cleanLogLine strips ANSI escape codes', () => {
   assert.equal(cleanLogLine('\u001b[31mError\u001b[0m failed  '), 'Error failed');
@@ -102,4 +103,53 @@ test('fuseHybridResults respects limit and handles empty inputs', () => {
   assert.deepEqual(fuseHybridResults([], []), []);
   const fused = fuseHybridResults([{ id: 'a' }, { id: 'b' }], [], { limit: 1 });
   assert.equal(fused.length, 1);
+});
+
+test('HeuristicDiagnosisGenerator detects OOM (exit 137) failures', async () => {
+  const generator = new HeuristicDiagnosisGenerator();
+  const diagnosis = await generator.generate('Killed exit code 137', [
+    {
+      chunkId: 'c1',
+      content: 'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory',
+      startLine: 10,
+      endLine: 12,
+      source: 'hybrid',
+      score: 0.1,
+    },
+  ]);
+  assert.match(diagnosis.rootCause, /OOM|memory/i);
+  assert.match(diagnosis.suggestedFix, /MEMORY_LIMIT/);
+  assert.ok(diagnosis.confidence >= 0.8);
+});
+
+test('HeuristicDiagnosisGenerator extracts missing module name', async () => {
+  const generator = new HeuristicDiagnosisGenerator();
+  const diagnosis = await generator.generate("Cannot find module '@/lib/utils'", [
+    {
+      chunkId: 'c2',
+      content: "Error: Cannot find module '@/lib/utils'\nRequire stack: src/app/page.tsx",
+      startLine: 40,
+      endLine: 42,
+      source: 'keyword',
+      score: 0.05,
+    },
+  ]);
+  assert.match(diagnosis.rootCause, /@\/lib\/utils/);
+  assert.ok(diagnosis.confidence >= 0.85);
+});
+
+test('HeuristicDiagnosisGenerator falls back safely on unknown patterns', async () => {
+  const generator = new HeuristicDiagnosisGenerator();
+  const diagnosis = await generator.generate('something weird happened', [
+    {
+      chunkId: 'c3',
+      content: 'weird failure nobody has seen before',
+      startLine: 0,
+      endLine: 0,
+      source: 'vector',
+      score: 0.01,
+    },
+  ]);
+  assert.ok(diagnosis.confidence <= 0.5, 'unknown pattern → low confidence');
+  assert.match(diagnosis.suggestedFix, /\?|lines/i);
 });

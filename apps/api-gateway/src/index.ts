@@ -233,6 +233,42 @@ app.use('/api/deployments', createProxyMiddleware(projectProxyOptions));
 app.use('/api/logs', createProxyMiddleware(projectProxyOptions));
 app.use('/api/debug', createProxyMiddleware(projectProxyOptions));
 
+// Diagnosis proxy: /api/diagnosis/* -> Diagnosis Service (port 3003)
+// Gateway auth middleware (session/x-user-id) is path pe bhi apply hota hai,
+// isliye diagnosis endpoints ownership-checked rehte hain.
+const diagnosisProxyOptions = {
+  target: config.diagnosisServiceUrl,
+  changeOrigin: true,
+  pathRewrite: {
+    '^/api/diagnosis': '/diagnosis'
+  },
+  onProxyReq: (proxyReq: any, req: any) => {
+    if (req.headers['x-user-id']) {
+      proxyReq.setHeader('x-user-id', req.headers['x-user-id']);
+    }
+    if (req.headers['x-request-id']) {
+      proxyReq.setHeader('x-request-id', req.headers['x-request-id']);
+    }
+    // express.json() body re-stream (project proxy wali hi fix yahan bhi)
+    if (req.body && Object.keys(req.body).length > 0) {
+      const bodyData = JSON.stringify(req.body);
+      proxyReq.setHeader('Content-Type', 'application/json');
+      proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
+      proxyReq.write(bodyData);
+    }
+  },
+  onError: (err: any, req: Request, res: Response) => {
+    logger.error('Proxy connection error to downstream diagnosis-service:', err);
+    res.status(502).json({
+      status: 'error',
+      message: 'Bad Gateway. Diagnosis service is unreachable.',
+      requestId: req.headers['x-request-id']
+    });
+  }
+};
+
+app.use('/api/diagnosis', createProxyMiddleware(diagnosisProxyOptions));
+
 // ============================================================
 // API Gateway Health Check (Aggregated)
 // Downstream microservices aur database ki health ek sath report karega

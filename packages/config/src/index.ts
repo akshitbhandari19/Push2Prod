@@ -11,9 +11,11 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/push2prod',
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
   projectServicePort: parseInt(process.env.PROJECT_SERVICE_PORT || '4001', 10),
+  diagnosisServicePort: parseInt(process.env.DIAGNOSIS_SERVICE_PORT || '3003', 10),
   apiGatewayPort: parseInt(process.env.API_GATEWAY_PORT || '4000', 10),
   webAppUrl: process.env.WEB_APP_URL || 'http://localhost:3000',
   projectServiceUrl: process.env.PROJECT_SERVICE_URL || 'http://localhost:4001',
+  diagnosisServiceUrl: process.env.DIAGNOSIS_SERVICE_URL || 'http://localhost:3003',
   
   // Example for environment check
   nodeEnv: process.env.NODE_ENV || 'development',
